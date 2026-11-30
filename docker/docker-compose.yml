@@ -1,0 +1,67 @@
+# Usage (from repo root). --env-file makes compose read the root .env for interpolation too:
+#   cp .env.example .env          # then edit: secrets, Google keys, LLM provider
+#   docker compose --env-file .env -f docker/docker-compose.yml up --build
+#
+# Optional local LLM via Ollama (tiny models, runs on CPU):
+#   docker compose --env-file .env -f docker/docker-compose.yml --profile local-llm up -d
+#   docker compose --env-file .env -f docker/docker-compose.yml exec ollama ollama pull qwen2.5:3b
+#   and set LLM_PROVIDER=ollama in .env
+
+name: discursus
+
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    restart: unless-stopped
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      NODE_ENV: production
+      API_PORT: "4000"
+      MONGO_URI: mongodb://mongo:27017/discursus
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      PUBLIC_API_URL: ${PUBLIC_API_URL:-http://localhost:8080}
+      # Inside the compose network, Ollama is reachable by service name
+      OLLAMA_BASE_URL: http://ollama:11434
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "4000:4000"
+
+  web:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    restart: unless-stopped
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "11434:11434"
+
+volumes:
+  mongo-data:
+  ollama-models:

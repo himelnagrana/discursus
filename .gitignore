@@ -1,0 +1,25 @@
+# Secrets and personal data: never commit
+.env
+.env.*
+!.env.example
+*.local.yml
+docker/docker-compose.override.yml
+
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.turbo/
+.pnpm-store/
+
+# Editor and OS
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Local data dumps
+*.dump
+mongo-data/

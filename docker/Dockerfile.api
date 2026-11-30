@@ -1,0 +1,23 @@
+# Build context: repository root
+FROM node:22-alpine
+
+RUN corepack enable
+WORKDIR /repo
+
+# Install dependencies first (cached layer). Every workspace manifest must be present for pnpm.
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json tsconfig.base.json turbo.json ./
+COPY packages/shared/package.json packages/shared/
+COPY packages/llm-adapters/package.json packages/llm-adapters/
+COPY packages/api/package.json packages/api/
+COPY packages/web/package.json packages/web/
+RUN pnpm install --frozen-lockfile --filter @discursus/api...
+
+COPY packages/shared packages/shared
+COPY packages/llm-adapters packages/llm-adapters
+COPY packages/api packages/api
+RUN pnpm --filter @discursus/api... run build
+
+ENV NODE_ENV=production
+EXPOSE 4000
+WORKDIR /repo/packages/api
+CMD ["node", "dist/server.js"]
